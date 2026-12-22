@@ -29,5 +29,6 @@ jobs:
             --notes "Скачайте FightCards.exe. Уже установленная игра обновится сама."
       - name: Оставить пять последних релизов
         run: |
-          gh release list --limit 100 --json tagName,createdAt --jq 'sort_by(.createdAt) | reverse | .[5:] | .[].tagName' |
+          # publishedAt, а не createdAt: createdAt — это дата коммита в main, она у всех релизов одна.
+          gh release list --limit 100 --json tagName,publishedAt --jq 'sort_by(.publishedAt) | reverse | .[5:] | .[].tagName' |
           while read -r tag; do gh release delete "$tag" --yes --cleanup-tag; done
