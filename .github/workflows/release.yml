@@ -1,0 +1,33 @@
+name: Release
+
+# Ветку incoming присылает CI игры: в ней FightCards.zip и version.json.
+on:
+  push:
+    branches: [incoming]
+
+permissions:
+  contents: write
+
+concurrency: release
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: Опубликовать релиз
+        run: |
+          set -euo pipefail
+          version="$(jq -r .version version.json)"
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          echo "$(jq -r .sha256 version.json)  FightCards.zip" | sha256sum -c -
+          unzip -q FightCards.zip FightCards.exe
+          gh release create "v$version" FightCards.exe FightCards.zip version.json \
+            --target main --latest --title "Fight Cards $version" \
+            --notes "Скачайте FightCards.exe. Уже установленная игра обновится сама."
+      - name: Оставить пять последних релизов
+        run: |
+          gh release list --limit 100 --json tagName,createdAt --jq 'sort_by(.createdAt) | reverse | .[5:] | .[].tagName' |
+          while read -r tag; do gh release delete "$tag" --yes --cleanup-tag; done
