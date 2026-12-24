@@ -1,6 +1,7 @@
 name: Release
 
-# Ветку incoming присылает CI игры: в ней FightCards.zip и version.json.
+# Ветку incoming присылает CI игры: в ней version.json и архив игры, разрезанный на части
+# FightCards.zip.part00, part01... (GitHub не принимает в git файлы больше 100 МБ).
 on:
   push:
     branches: [incoming]
@@ -22,6 +23,7 @@ jobs:
           set -euo pipefail
           version="$(jq -r .version version.json)"
           [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          if [ -e FightCards.zip.part00 ]; then cat FightCards.zip.part* > FightCards.zip; fi
           echo "$(jq -r .sha256 version.json)  FightCards.zip" | sha256sum -c -
           unzip -q FightCards.zip FightCards.exe
           # Копия с "-old" в имени не обновляется сама: по ней сравнивают эту версию со следующими.
