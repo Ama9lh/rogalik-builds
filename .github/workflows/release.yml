@@ -1,0 +1,38 @@
+name: Release
+
+# Ветку incoming присылает CI игры: в ней version.json и архив игры, разрезанный на части
+# FightCards.zip.part00, part01... (GitHub не принимает в git файлы больше 100 МБ).
+on:
+  push:
+    branches: [incoming]
+
+permissions:
+  contents: write
+
+concurrency: release
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: Опубликовать релиз
+        run: |
+          set -euo pipefail
+          version="$(jq -r .version version.json)"
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          if [ -e FightCards.zip.part00 ]; then cat FightCards.zip.part* > FightCards.zip; fi
+          echo "$(jq -r .sha256 version.json)  FightCards.zip" | sha256sum -c -
+          unzip -q FightCards.zip FightCards.exe
+          # Копия с "-old" в имени не обновляется сама: по ней сравнивают эту версию со следующими.
+          cp FightCards.exe "FightCards-$version-old.exe"
+          gh release create "v$version" FightCards.exe "FightCards-$version-old.exe" FightCards.zip version.json \
+            --target main --latest --title "Fight Cards $version" \
+            --notes "Скачайте FightCards.exe. Уже установленная игра обновится сама."
+      - name: Оставить пять последних релизов
+        run: |
+          # publishedAt, а не createdAt: createdAt — это дата коммита в main, она у всех релизов одна.
+          gh release list --limit 100 --json tagName,publishedAt --jq 'sort_by(.publishedAt) | reverse | .[5:] | .[].tagName' |
+          while read -r tag; do gh release delete "$tag" --yes --cleanup-tag; done
